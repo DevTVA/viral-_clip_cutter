@@ -1,0 +1,24 @@
+# Python virtual environment and cache
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+.env
+
+# Media outputs and downloads (avoid pushing heavy video/audio files)
+downloads/
+output/
+*.mp4
+*.webm
+*.srt
+*.ass
+outro_card.png
+outro_voice.mp3
+
+# IDEs and OS metadata
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ViralClip Cutter - Công cụ tạo Video Ngắn AI</title>
+    <!-- Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons (for beautiful icons) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="background-decor">
+        <div class="circle circle-1"></div>
+        <div class="circle circle-2"></div>
+        <div class="circle circle-3"></div>
+    </div>
+
+    <div class="app-container">
+        <header>
+            <div class="logo">
+                <i data-lucide="zap" class="logo-icon"></i>
+                <h1>ViralClip <span>Cutter</span></h1>
+            </div>
+            <p class="subtitle">Biến video YouTube dài thành video ngắn 9:16 triệu view có phụ đề bằng AI</p>
+        </header>
+
+        <main>
+            <!-- Setup & Config Section -->
+            <section class="card glass-card setup-section">
+                <div class="card-header">
+                    <i data-lucide="sliders" class="header-icon"></i>
+                    <h2>Thiết lập Dự án</h2>
+                </div>
+                
+                <div class="input-group">
+                    <label for="apiKey">Gemini API Key</label>
+                    <div class="input-wrapper">
+                        <i data-lucide="key" class="input-icon"></i>
+                        <input type="password" id="apiKey" placeholder="Dán Gemini API Key của bạn tại đây...">
+                        <button type="button" id="toggleApiKey" class="icon-button">
+                            <i data-lucide="eye" id="eyeIcon"></i>
+                        </button>
+                    </div>
+                    <p class="input-help">Lấy khóa API miễn phí từ <a href="https://aistudio.google.com/" target="_blank">Google AI Studio</a>. Khóa được lưu cục bộ trên trình duyệt của bạn.</p>
+                </div>
+
+                <div class="input-group">
+                    <label for="youtubeUrl">Đường dẫn Video YouTube</label>
+                    <div class="input-wrapper">
+                        <i data-lucide="youtube" class="input-icon"></i>
+                        <input type="url" id="youtubeUrl" placeholder="Ví dụ: https://www.youtube.com/watch?v=...">
+                        <button type="button" id="analyzeBtn" class="primary-btn">
+                            <i data-lucide="sparkles"></i> Phân tích AI
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Video Info & AI Suggestions -->
+            <section id="resultSection" class="result-section hidden">
+                <div class="card glass-card video-info-card">
+                    <div class="video-info-container">
+                        <div class="video-thumbnail-wrapper">
+                            <img id="videoThumbnail" src="" alt="Thumbnail">
+                            <span id="videoDuration" class="duration-badge">00:00</span>
+                        </div>
+                        <div class="video-details">
+                            <h3 id="videoTitle">Tiêu đề video YouTube</h3>
+                            <p class="uploader-info">
+                                <i data-lucide="user"></i> <span id="videoUploader">Kênh</span>
+                            </p>
+                            <div class="status-tags">
+                                <span id="transcriptTag" class="tag">
+                                    <i data-lucide="file-text"></i> Có Phụ đề
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Suggestions Heading -->
+                <div class="section-title">
+                    <i data-lucide="flame" class="title-icon"></i>
+                    <h2>Đề xuất phân cảnh Viral từ AI</h2>
+                </div>
+
+                <!-- Suggestions Grid -->
+                <div id="suggestionsGrid" class="suggestions-grid">
+                    <!-- Cards will be dynamically inserted here -->
+                </div>
+
+                <!-- Manual Configuration & Action -->
+                <div class="card glass-card config-card">
+                    <div class="card-header">
+                        <i data-lucide="settings-2" class="header-icon"></i>
+                        <h2>Tùy chỉnh video ngắn</h2>
+                    </div>
+
+                    <div class="config-grid">
+                        <div class="input-group">
+                            <label for="clipTitle">Tiêu đề Video Ngắn</label>
+                            <div class="input-wrapper">
+                                <i data-lucide="type" class="input-icon"></i>
+                                <input type="text" id="clipTitle" placeholder="Đặt tên cho file xuất...">
+                            </div>
+                        </div>
+
+                        <div class="time-range-inputs">
+                            <div class="input-group">
+                                <label for="startTime">Thời gian Bắt đầu (s)</label>
+                                <input type="number" id="startTime" min="0" step="1" value="0">
+                            </div>
+                            <div class="input-group">
+                                <label for="endTime">Thời gian Kết thúc (s)</label>
+                                <input type="number" id="endTime" min="1" step="1" value="30">
+                            </div>
+                            <div class="duration-counter">
+                                <span>Độ dài:</span>
+                                <strong id="clipDurationDisplay">30s</strong>
+                            </div>
+                        </div>
+
+                        <div class="options-group">
+                            <div class="input-group">
+                                <label>Chế độ hiển thị (9:16)</label>
+                                <div class="radio-group">
+                                    <label class="radio-label">
+                                        <input type="radio" name="videoMode" value="blur" checked>
+                                        <div class="radio-button">
+                                            <i data-lucide="aspect-ratio"></i>
+                                            <span>Mờ nền (Đẹp nhất)</span>
+                                        </div>
+                                    </label>
+                                    <label class="radio-label">
+                                        <input type="radio" name="videoMode" value="crop">
+                                        <div class="radio-button">
+                                            <i data-lucide="crop"></i>
+                                            <span>Cắt ở tâm</span>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="input-group">
+                                <label for="colorFilter">Bộ lọc màu sắc (Filter)</label>
+                                <div class="select-wrapper">
+                                    <select id="colorFilter">
+                                        <option value="none">Không bộ lọc (Mặc định)</option>
+                                        <option value="cinematic">Cinematic (Điện ảnh)</option>
+                                        <option value="warm">Warm (Ấm áp, nghệ thuật)</option>
+                                        <option value="cool">Cool (Lạnh lùng, hiện đại)</option>
+                                        <option value="vintage">Vintage (Cổ điển)</option>
+                                        <option value="grayscale">Grayscale (Trắng đen)</option>
+                                    </select>
+                                    <i data-lucide="palette" class="select-icon"></i>
+                                </div>
+                            </div>
+
+                            <div class="checkbox-group">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="enableSubtitles" checked>
+                                    <span class="custom-checkbox"></span>
+                                    <span>Tự động tạo phụ đề AI (Màu vàng viền đen)</span>
+                                </label>
+                                <label class="checkbox-label" style="margin-top: 12px; display: inline-flex;">
+                                    <input type="checkbox" id="cropBlackBars">
+                                    <span class="custom-checkbox"></span>
+                                    <span>Xử lý video 4:3 (Xóa viền đen 2 bên của video gốc để làm mờ viền)</span>
+                                </label>
+                                <label class="checkbox-label" style="margin-top: 12px; display: inline-flex;">
+                                    <input type="checkbox" id="enableOutro">
+                                    <span class="custom-checkbox"></span>
+                                    <span>Thêm Outro kêu gọi hành động (Cuối video + Giọng đọc tiếng Anh)</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="action-wrapper">
+                        <button type="button" id="processBtn" class="cta-btn">
+                            <i data-lucide="scissors"></i> CẮT & TẠO VIDEO VIRAL
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Processing / Progress Section -->
+            <section id="processingSection" class="card glass-card processing-card hidden">
+                <div class="processing-content">
+                    <div class="loader-spinner">
+                        <div class="spinner-circle"></div>
+                        <i data-lucide="scissors" class="spinner-icon"></i>
+                    </div>
+                    <h2>Đang xử lý video...</h2>
+                    <p id="processingStatus">Đang khởi tạo các tác vụ...</p>
+                    
+                    <div class="progress-bar-container">
+                        <div id="progressBar" class="progress-bar" style="width: 5%"></div>
+                    </div>
+                    
+                    <div class="process-steps">
+                        <div class="step-item active" id="step-download">
+                            <i data-lucide="download" class="step-icon"></i>
+                            <span>Tải video gốc</span>
+                        </div>
+                        <div class="step-item" id="step-transcribe">
+                            <i data-lucide="speech" class="step-icon"></i>
+                            <span>Tạo phụ đề AI</span>
+                        </div>
+                        <div class="step-item" id="step-render">
+                            <i data-lucide="video" class="step-icon"></i>
+                            <span>Render dọc & Ghép sub</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Final Result Section -->
+            <section id="finalResultSection" class="final-result-section hidden">
+                <div class="grid-2col">
+                    <div class="video-preview-container card glass-card">
+                        <h3>Preview Video Reels (9:16)</h3>
+                        <div class="phone-frame">
+                            <div class="phone-screen">
+                                <video id="resultVideoPlayer" controls playsinline></video>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="result-details card glass-card">
+                        <div class="success-header">
+                            <div class="success-icon-wrapper">
+                                <i data-lucide="check-circle" class="success-icon"></i>
+                            </div>
+                            <h2>Hoàn Thành Thành Công!</h2>
+                        </div>
+                        <p>Video ngắn của bạn đã được cắt, crop sang định dạng dọc 9:16 và được chèn phụ đề AI sinh động.</p>
+                        
+                        <div class="video-meta-box">
+                            <div class="meta-row">
+                                <span>Tên file:</span>
+                                <strong id="resultFilename">video_output.mp4</strong>
+                            </div>
+                            <div class="meta-row">
+                                <span>Độ dài đoạn:</span>
+                                <strong id="resultDuration">30s</strong>
+                            </div>
+                            <div class="meta-row">
+                                <span>Độ phân giải:</span>
+                                <strong>1080 x 1920 (9:16 Full HD)</strong>
+                            </div>
+                        </div>
+
+                        <div class="result-actions">
+                            <a id="downloadBtn" href="" download class="download-btn">
+                                <i data-lucide="download"></i> TẢI XUỐNG VIDEO
+                            </a>
+                            <button type="button" id="startOverBtn" class="secondary-btn-outline">
+                                <i data-lucide="rotate-ccw"></i> Tạo video khác
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <p>&copy; 2026 ViralClip Cutter. Pair programming with Antigravity AI Coding Assistant.</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
