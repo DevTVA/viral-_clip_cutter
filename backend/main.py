@@ -50,7 +50,7 @@ async def api_analyze(request: AnalyzeRequest):
     """Nhận URL YouTube, tải thông tin và đề xuất các phân cảnh viral."""
     url = request.url.strip()
     if not url:
-        raise HTTPException(status_code=400, detail="Vui lòng nhập đường dẫn YouTube.")
+        raise HTTPException(status_code=400, detail="Vui lòng nhập đường dẫn YouTube hoặc đường dẫn thư mục cục bộ.")
     
     # Sử dụng API key truyền lên từ client hoặc từ biến môi trường
     api_key = get_api_key(request.api_key)
@@ -69,7 +69,7 @@ async def api_analyze(request: AnalyzeRequest):
     suggestions = []
     has_ai_suggestions = False
     
-    if video_info.get('has_transcript') and api_key:
+    if video_info.get('has_transcript'):
         print("[API] Subtitles found. Analyzing with Gemini AI...")
         analysis_result = analyze_transcript(
             video_info['transcript_text'], 
@@ -218,7 +218,7 @@ async def api_process(request: ProcessRequest, background_tasks: BackgroundTasks
     """Tải đoạn video, chuyển 9:16 dọc, tạo phụ đề và burn phụ đề vào video."""
     url = request.url.strip()
     if not url:
-        raise HTTPException(status_code=400, detail="Vui lòng nhập đường dẫn YouTube.")
+        raise HTTPException(status_code=400, detail="Vui lòng nhập đường dẫn YouTube hoặc đường dẫn thư mục cục bộ.")
         
     api_key = get_api_key(request.api_key)
     
@@ -242,63 +242,52 @@ async def api_process(request: ProcessRequest, background_tasks: BackgroundTasks
         )
         print(f"[API] Segment downloaded to: {temp_video_path}")
         
-        # 3. Tạo phụ đề nếu được yêu cầu
+        # Tạo phụ đề nếu được yêu cầu
         srt_content = None
         if request.enable_subtitles:
             # Lấy thông tin video bao gồm phụ đề YouTube
             video_info = get_video_info(url)
             
-            # Ưu tiên nhận dạng bằng Gemini nếu có API key
-            if api_key:
-                try:
-                    print("[API] Extracting audio for subtitle generation...")
-                    temp_audio_path = extract_audio(temp_video_path)
-                    
-                    print("[API] Transcribing audio via Gemini API...")
-                    srt_content = transcribe_audio_to_srt(temp_audio_path, api_key)
-                    
-                    # Kiểm tra nếu kết quả từ Gemini trống hoặc không chứa timeline hợp lệ
-                    if not srt_content or len(srt_content.strip()) < 10 or '-->' not in srt_content:
-                        print("[API] Gemini transcript is empty or invalid. Falling back to YouTube transcript...")
-                        if video_info.get('success') and video_info.get('has_transcript'):
-                            srt_content = get_youtube_srt_subtitles(video_info['transcript'], request.start_time, request.end_time)
-                            print("[API] Fallback to YouTube transcript subtitles successful.")
-                        else:
-                            print("[API] No YouTube transcript available. Subtitles will be empty.")
-                    else:
-                        print("[API] Subtitles generated successfully via Gemini.")
-                except Exception as e:
-                    print(f"[API] Gemini transcribing failed: {e}. Falling back to YouTube transcript...")
+            # Tiến hành nhận dạng bằng Gemini (tự động xoay tua ở backend)
+            try:
+                print("[API] Extracting audio for subtitle generation...")
+                temp_audio_path = extract_audio(temp_video_path)
+                
+                print("[API] Transcribing audio via Gemini API...")
+                srt_content = transcribe_audio_to_srt(temp_audio_path, api_key)
+                
+                # Kiểm tra nếu kết quả từ Gemini trống hoặc không chứa timeline hợp lệ
+                if not srt_content or len(srt_content.strip()) < 10 or '-->' not in srt_content:
+                    print("[API] Gemini transcript is empty or invalid. Falling back to YouTube transcript...")
                     if video_info.get('success') and video_info.get('has_transcript'):
                         srt_content = get_youtube_srt_subtitles(video_info['transcript'], request.start_time, request.end_time)
                         print("[API] Fallback to YouTube transcript subtitles successful.")
                     else:
-                        err_msg = str(e)
-                        if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg or "RATE_LIMIT" in err_msg:
-                            raise HTTPException(
-                                status_code=429,
-                                detail="Tài khoản Gemini Free Tier của bạn tạm thời hết lượt yêu cầu (Quota Limit). Vui lòng thử lại sau 1 phút, hoặc chuyển sang dùng API Key khác để tiếp tục."
-                            )
-                        elif "503" in err_msg or "UNAVAILABLE" in err_msg:
-                            raise HTTPException(
-                                status_code=503,
-                                detail="Máy chủ Gemini của Google hiện đang bị quá tải (503 Service Unavailable). Vui lòng thử lại sau vài giây."
-                            )
-                        else:
-                            raise HTTPException(
-                                status_code=400,
-                                detail=f"Lỗi nhận dạng giọng nói Gemini: {err_msg}"
-                            )
-            else:
-                # Không có API key, tự động dùng transcript của YouTube nếu có
+                        print("[API] No YouTube transcript available. Subtitles will be empty.")
+                else:
+                    print("[API] Subtitles generated successfully via Gemini.")
+            except Exception as e:
+                print(f"[API] Gemini transcribing failed: {e}. Falling back to YouTube transcript...")
                 if video_info.get('success') and video_info.get('has_transcript'):
                     srt_content = get_youtube_srt_subtitles(video_info['transcript'], request.start_time, request.end_time)
-                    print("[API] Subtitles generated successfully via YouTube transcript.")
+                    print("[API] Fallback to YouTube transcript subtitles successful.")
                 else:
-                    raise HTTPException(
-                        status_code=400, 
-                        detail="Cần có Gemini API Key để thực hiện nhận dạng giọng nói tạo phụ đề (video này không có sẵn phụ đề YouTube)."
-                    )
+                    err_msg = str(e)
+                    if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg or "RATE_LIMIT" in err_msg:
+                        raise HTTPException(
+                            status_code=429,
+                            detail="Tài khoản Gemini của máy chủ tạm thời hết lượt yêu cầu (Quota Limit). Vui lòng thử lại sau 1 phút."
+                        )
+                    elif "503" in err_msg or "UNAVAILABLE" in err_msg:
+                        raise HTTPException(
+                            status_code=503,
+                            detail="Máy chủ Gemini của Google hiện đang bị quá tải (503 Service Unavailable). Vui lòng thử lại sau vài giây."
+                        )
+                    else:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"Lỗi nhận dạng giọng nói Gemini: {err_msg}"
+                        )
             
         # 4. Xử lý video (crop/blur + add subtitles + color filter + outro)
         print(f"[API] Processing video format ({request.mode}), filter ({request.color_filter}), crop_black_bars ({request.crop_black_bars}), enable_outro ({request.enable_outro}) and embedding subtitles...")

@@ -240,10 +240,11 @@ def process_video_to_916(
     srt_path = temp_dir / f"{sub_base_name}.srt"
     ass_path = temp_dir / f"{sub_base_name}.ass"
     
-    # Tính đường dẫn tương đối so với thư mục gốc dự án BASE_DIR
-    rel_input_path = os.path.relpath(input_path, BASE_DIR).replace('\\', '/')
-    rel_srt_path = os.path.relpath(srt_path, BASE_DIR).replace('\\', '/')
-    rel_ass_path = os.path.relpath(ass_path, BASE_DIR).replace('\\', '/')
+    # Sử dụng tên file trực tiếp và chạy FFmpeg từ thư mục chứa video/phụ đề temp_dir
+    # giúp tránh hoàn toàn lỗi libass/path ký tự đặc biệt trên Windows
+    rel_input_path = input_path.name
+    rel_srt_path = srt_path.name
+    rel_ass_path = ass_path.name
     
     # Ghi file phụ đề tạm thời nếu có
     has_subtitles = False
@@ -356,9 +357,9 @@ def process_video_to_916(
         duration = get_video_duration_local(str(input_path))
         delay_ms = int(duration * 1000)
         
-        # Đường dẫn tương đối cho FFmpeg movie/amovie so với BASE_DIR
-        rel_card_path = os.path.relpath(outro_card_path, BASE_DIR).replace('\\', '/')
-        rel_audio_path = os.path.relpath(outro_audio_path, BASE_DIR).replace('\\', '/')
+        # Sử dụng tên file trực tiếp vì chạy FFmpeg từ temp_dir
+        rel_card_path = outro_card_path.name
+        rel_audio_path = outro_audio_path.name
         
         # Xây dựng filter_complex gộp cả audio
         video_outro_filter = (
@@ -409,11 +410,11 @@ def process_video_to_916(
             str(output_path)
         ]
     
-    print(f"[video_processor] Running ffmpeg in directory: {BASE_DIR}")
+    print(f"[video_processor] Running ffmpeg in directory: {temp_dir}")
     try:
         result = subprocess.run(
             cmd,
-            cwd=str(BASE_DIR),              # Đặt cwd là thư mục gốc của dự án
+            cwd=str(temp_dir),              # Đặt cwd là thư mục chứa video và phụ đề tạm thời
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             check=True

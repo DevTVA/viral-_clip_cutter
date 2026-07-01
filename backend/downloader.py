@@ -4,7 +4,110 @@ import json
 import re
 import subprocess
 from pathlib import Path
-from backend.config import DOWNLOAD_DIR
+from backend.config import DOWNLOAD_DIR, OUTPUT_DIR
+
+def get_local_folder_info(folder_path: str) -> dict:
+    """Đọc thông tin tệp video và văn bản trong thư mục cục bộ (hỗ trợ tìm kiếm đệ quy)."""
+    import shutil
+    
+    p = Path(folder_path)
+    if not p.is_dir():
+        return {'success': False, 'error': f"Đường dẫn không phải thư mục: {folder_path}"}
+        
+    # 1. Tìm tệp video đệ quy
+    video_extensions = ['.mp4', '.webm', '.mkv', '.avi']
+    video_file = None
+    for ext in video_extensions:
+        files = list(p.rglob(f"*{ext}"))
+        files = [f for f in files if "final_clips" not in f.parts and "downloads" not in f.parts]
+        if files:
+            video_file = files[0]
+            break
+            
+    if not video_file:
+        return {'success': False, 'error': f"Không tìm thấy tệp video (.mp4, .webm) trong thư mục {folder_path} hoặc các thư mục con."}
+        
+    # Đo độ dài video cục bộ bằng ffprobe
+    duration = get_video_duration(str(video_file))
+    
+    # 2. Tìm tệp văn bản câu chuyện (.txt) đệ quy trong cùng thư mục chứa file video đó
+    video_dir = video_file.parent
+    txt_files = list(video_dir.glob("*.txt"))
+    if not txt_files:
+        txt_files = list(p.rglob("*.txt"))
+        
+    story_text = ""
+    title = video_file.stem
+    
+    if txt_files:
+        txt_path = txt_files[0]
+        try:
+            with open(txt_path, 'r', encoding='utf-8', errors='ignore') as f:
+                lines = f.readlines()
+                
+            # Đọc tiêu đề (dòng bắt đầu bằng Title: hoặc dòng đầu tiên)
+            for line in lines:
+                line_strip = line.strip()
+                if line_strip.lower().startswith("title:"):
+                    title = line_strip[6:].strip()
+                    break
+            else:
+                # Lấy dòng đầu tiên không trống làm tiêu đề
+                for line in lines:
+                    if line.strip():
+                        title = line.strip()
+                        break
+            
+            # Đọc toàn bộ nội dung văn bản làm transcript
+            story_text = "".join(lines)
+        except Exception as txt_err:
+            print(f"Error reading txt file: {txt_err}")
+            
+    # 3. Tìm tệp ảnh thumbnail
+    thumbnail_url = ""
+    images_dir = video_dir / "images"
+    image_file = None
+    if images_dir.is_dir():
+        img_files = list(images_dir.glob("*.jpg")) + list(images_dir.glob("*.png"))
+        if img_files:
+            thumbnail_files = [f for f in img_files if "thumbnail" in f.name.lower()]
+            image_file = thumbnail_files[0] if thumbnail_files else img_files[0]
+    else:
+        img_files = list(video_dir.glob("*.jpg")) + list(video_dir.glob("*.png"))
+        if img_files:
+            image_file = img_files[0]
+        else:
+            img_files = list(p.rglob("*.jpg")) + list(p.rglob("*.png"))
+            if img_files:
+                image_file = img_files[0]
+            
+    if image_file:
+        # Copy file ảnh sang OUTPUT_DIR để main.py static server có thể serve được qua web URL
+        try:
+            temp_thumb_name = f"thumb_{video_file.stem}{image_file.suffix}"
+            temp_thumb_path = OUTPUT_DIR / temp_thumb_name
+            shutil.copy(str(image_file), str(temp_thumb_path))
+            thumbnail_url = f"/video-output/{temp_thumb_name}"
+        except Exception as copy_err:
+            print(f"Error copying thumbnail: {copy_err}")
+            
+    if not thumbnail_url:
+        thumbnail_url = "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=500"
+        
+    return {
+        'success': True,
+        'video_id': video_file.stem,
+        'title': title,
+        'duration': duration,
+        'duration_str': f"{int(duration)//60:02d}:{int(duration)%60:02d}",
+        'thumbnail': thumbnail_url,
+        'uploader': 'Thư mục cục bộ',
+        'has_transcript': len(story_text.strip()) > 0,
+        'transcript': [],
+        'transcript_text': story_text,
+        'is_local': True,
+        'local_video_path': str(video_file)
+    }
 
 def clean_filename(title: str) -> str:
     """Loại bỏ ký tự đặc biệt trong tiêu đề video để đặt tên file an toàn."""
@@ -71,7 +174,11 @@ def parse_vtt(vtt_text: str) -> list:
     return transcript_data
 
 def get_video_info(url: str) -> dict:
-    """Lấy thông tin cơ bản và transcript tự động của video từ YouTube."""
+    """Lấy thông tin cơ bản và transcript tự động của video từ YouTube hoặc Thư mục cục bộ."""
+    url = url.strip()
+    if os.path.isdir(url):
+        return get_local_folder_info(url)
+        
     ydl_opts = {
         'skip_download': True,
         'writesubtitles': True,
@@ -208,7 +315,44 @@ def get_video_info(url: str) -> dict:
         }
 
 def download_video_section(url: str, start_time: float, end_time: float, output_filename: str) -> str:
-    """Tải toàn bộ video bằng yt-dlp và cắt phân đoạn cục bộ bằng FFmpeg để tránh lỗi HTTP 403 / connection drop."""
+    """Tải và cắt video từ YouTube hoặc cắt trực tiếp tệp video từ Thư mục cục bộ."""
+    url = url.strip()
+    if os.path.isdir(url):
+        p = Path(url)
+        video_extensions = ['.mp4', '.webm', '.mkv', '.avi']
+        video_file = None
+        for ext in video_extensions:
+            files = list(p.rglob(f"*{ext}"))
+            files = [f for f in files if "final_clips" not in f.parts and "downloads" not in f.parts]
+            if files:
+                video_file = files[0]
+                break
+                
+        if not video_file:
+            raise FileNotFoundError(f"Không tìm thấy tệp video cục bộ trong thư mục {url} hoặc thư mục con.")
+            
+        target_path = DOWNLOAD_DIR / output_filename
+        expected_duration = end_time - start_time
+        
+        print(f"[downloader] Cắt trực tiếp video cục bộ từ {start_time}s đến {end_time}s...")
+        cut_cmd = [
+            'ffmpeg',
+            '-y',
+            '-loglevel', 'error',
+            '-ss', str(start_time),
+            '-i', str(video_file),
+            '-t', str(expected_duration),
+            '-c:v', 'libx264',
+            '-preset', 'fast',
+            '-crf', '22',
+            '-c:a', 'aac',
+            str(target_path)
+        ]
+        
+        subprocess.run(cut_cmd, check=True)
+        print(f"[downloader] Cắt video cục bộ hoàn tất: {target_path}")
+        return str(target_path)
+
     # File đầu ra cuối cùng
     target_path = DOWNLOAD_DIR / output_filename
     

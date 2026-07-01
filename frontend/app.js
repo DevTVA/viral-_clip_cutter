@@ -3,9 +3,6 @@ document.addEventListener('DOMContentLoaded', () => {
     lucide.createIcons();
 
     // DOM Elements
-    const apiKeyInput = document.getElementById('apiKey');
-    const toggleApiKeyBtn = document.getElementById('toggleApiKey');
-    const eyeIcon = document.getElementById('eyeIcon');
     const youtubeUrlInput = document.getElementById('youtubeUrl');
     const analyzeBtn = document.getElementById('analyzeBtn');
     
@@ -44,23 +41,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let selectedSuggestionIndex = null;
     let progressInterval = null;
 
-    // 1. Tải API Key từ LocalStorage
-    const savedApiKey = localStorage.getItem('gemini_api_key');
-    if (savedApiKey) {
-        apiKeyInput.value = savedApiKey;
-    }
+    // API Key được quản lý tập trung tại Backend
 
-    // 2. Ẩn/Hiện API Key
-    toggleApiKeyBtn.addEventListener('click', () => {
-        if (apiKeyInput.type === 'password') {
-            apiKeyInput.type = 'text';
-            eyeIcon.setAttribute('data-lucide', 'eye-off');
-        } else {
-            apiKeyInput.type = 'password';
-            eyeIcon.setAttribute('data-lucide', 'eye');
-        }
-        lucide.createIcons();
-    });
 
     // 3. Theo dõi sự thay đổi thời gian để cập nhật độ dài clip
     function updateClipDuration() {
@@ -83,16 +65,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // 4. Nhấn nút Phân Tích Video
     analyzeBtn.addEventListener('click', async () => {
         const url = youtubeUrlInput.value.trim();
-        const apiKey = apiKeyInput.value.trim();
 
         if (!url) {
-            alert('Vui lòng nhập đường dẫn video YouTube.');
+            alert('Vui lòng nhập đường dẫn video YouTube hoặc đường dẫn thư mục cục bộ.');
             return;
-        }
-
-        // Lưu API Key vào LocalStorage để tiện sử dụng lần sau
-        if (apiKey) {
-            localStorage.setItem('gemini_api_key', apiKey);
         }
 
         // Đổi trạng thái Loading cho nút
@@ -105,7 +81,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ url, api_key: apiKey }),
+                body: JSON.stringify({ url, api_key: "" }),
             });
 
             const data = await response.json();
@@ -135,7 +111,10 @@ document.addEventListener('DOMContentLoaded', () => {
         videoUploader.textContent = data.uploader;
 
         // Trạng thái phụ đề
-        if (data.has_transcript) {
+        if (data.uploader === 'Thư mục cục bộ') {
+            transcriptTag.className = "tag";
+            transcriptTag.innerHTML = '<i data-lucide="folder"></i> Video Cục bộ';
+        } else if (data.has_transcript) {
             transcriptTag.className = "tag";
             transcriptTag.innerHTML = '<i data-lucide="file-text"></i> Có Phụ đề YouTube';
         } else {
@@ -211,10 +190,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // 7. Click nút Tiến Hành Xử Lý & Cắt Video
     processBtn.addEventListener('click', async () => {
         const url = youtubeUrlInput.value.trim();
-        const apiKey = apiKeyInput.value.trim();
-        if (apiKey) {
-            localStorage.setItem('gemini_api_key', apiKey);
-        }
         const startTime = parseFloat(startTimeInput.value);
         const endTime = parseFloat(endTimeInput.value);
         const title = clipTitleInput.value.trim() || 'viral_clip';
@@ -227,15 +202,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isNaN(startTime) || isNaN(endTime) || startTime >= endTime) {
             alert('Thời gian bắt đầu phải nhỏ hơn thời gian kết thúc.');
             return;
-        }
-
-        if (enableSubtitles && !apiKey) {
-            // Kiểm tra xem video có phụ đề sẵn không, nếu không có mới bắt buộc có API Key
-            const hasYoutubeTranscript = currentVideoData && currentVideoData.has_transcript;
-            if (!hasYoutubeTranscript) {
-                alert('Cần dán Gemini API Key để thực hiện nhận dạng giọng nói tạo phụ đề (vì video này không có sẵn phụ đề YouTube).');
-                return;
-            }
         }
 
         // Ẩn các khu vực cấu hình, hiển thị màn hình Processing
@@ -261,7 +227,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     color_filter: colorFilter,
                     crop_black_bars: cropBlackBars,
                     enable_outro: enableOutro,
-                    api_key: apiKey,
+                    api_key: "",
                     title
                 })
             });
@@ -360,6 +326,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 
                 downloadBtn.href = data.video_url;
                 
+                // Gán tiêu đề/caption tiếng Anh nhận từ API
+                const resultCaptionInput = document.getElementById('resultCaption');
+                if (resultCaptionInput && data.title) {
+                    resultCaptionInput.value = data.title;
+                }
+                
                 finalResultSection.scrollIntoView({ behavior: 'smooth' });
             }, 800);
         } else {
@@ -378,4 +350,33 @@ document.addEventListener('DOMContentLoaded', () => {
         
         window.scrollTo({ top: 0, behavior: 'smooth' });
     });
+
+    // 10. Sự kiện copy tiêu đề/caption
+    const copyCaptionBtn = document.getElementById('copyCaptionBtn');
+    if (copyCaptionBtn) {
+        copyCaptionBtn.addEventListener('click', () => {
+            const resultCaptionInput = document.getElementById('resultCaption');
+            if (resultCaptionInput) {
+                navigator.clipboard.writeText(resultCaptionInput.value)
+                    .then(() => {
+                        const btnTextSpan = copyCaptionBtn.querySelector('span');
+                        const originalText = btnTextSpan ? btnTextSpan.textContent : "Copy";
+                        if (btnTextSpan) {
+                            btnTextSpan.textContent = "Đã Copy! ✓";
+                            copyCaptionBtn.style.background = "linear-gradient(135deg, #10b981, #059669)";
+                        }
+                        setTimeout(() => {
+                            if (btnTextSpan) {
+                                btnTextSpan.textContent = originalText;
+                                copyCaptionBtn.style.background = "";
+                            }
+                        }, 1500);
+                    })
+                    .catch(err => {
+                        console.error('Lỗi khi copy: ', err);
+                        alert('Không thể tự động copy. Vui lòng tự chọn text và nhấn Ctrl+C.');
+                    });
+            }
+        });
+    }
 });

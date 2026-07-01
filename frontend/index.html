@@ -37,22 +37,10 @@
                 </div>
                 
                 <div class="input-group">
-                    <label for="apiKey">Gemini API Key</label>
+                    <label for="youtubeUrl">Đường dẫn YouTube hoặc Thư mục cục bộ</label>
                     <div class="input-wrapper">
-                        <i data-lucide="key" class="input-icon"></i>
-                        <input type="password" id="apiKey" placeholder="Dán Gemini API Key của bạn tại đây...">
-                        <button type="button" id="toggleApiKey" class="icon-button">
-                            <i data-lucide="eye" id="eyeIcon"></i>
-                        </button>
-                    </div>
-                    <p class="input-help">Lấy khóa API miễn phí từ <a href="https://aistudio.google.com/" target="_blank">Google AI Studio</a>. Khóa được lưu cục bộ trên trình duyệt của bạn.</p>
-                </div>
-
-                <div class="input-group">
-                    <label for="youtubeUrl">Đường dẫn Video YouTube</label>
-                    <div class="input-wrapper">
-                        <i data-lucide="youtube" class="input-icon"></i>
-                        <input type="url" id="youtubeUrl" placeholder="Ví dụ: https://www.youtube.com/watch?v=...">
+                        <i data-lucide="video" class="input-icon"></i>
+                        <input type="text" id="youtubeUrl" placeholder="Ví dụ: https://www.youtube.com/watch?v=... hoặc C:\Folder\Video">
                         <button type="button" id="analyzeBtn" class="primary-btn">
                             <i data-lucide="sparkles"></i> Phân tích AI
                         </button>
@@ -252,6 +240,21 @@
                             <div class="meta-row">
                                 <span>Độ phân giải:</span>
                                 <strong>1080 x 1920 (9:16 Full HD)</strong>
+                            </div>
+                        </div>
+
+                        <!-- Reels Caption & Copy Box -->
+                        <div class="caption-container" style="margin-top: 24px; margin-bottom: 24px; padding: 16px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px;">
+                            <label style="display: block; font-size: 14px; color: #a1a1aa; margin-bottom: 8px; font-weight: 500;">
+                                <i data-lucide="message-square" style="width: 16px; height: 16px; display: inline-block; vertical-align: text-bottom; margin-right: 4px; color: #facc15;"></i>
+                                Tiêu đề / Caption gợi ý (Facebook Reels):
+                            </label>
+                            <div style="display: flex; gap: 8px; align-items: center;">
+                                <input type="text" id="resultCaption" readonly style="flex: 1; padding: 12px 16px; background: rgba(0, 0, 0, 0.2); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; color: #fff; font-size: 14px; font-weight: 500; font-family: inherit; outline: none; border-color: #06b6d4;" value="Reading video details...">
+                                <button type="button" id="copyCaptionBtn" class="primary-btn" style="padding: 12px 20px; font-size: 14px; white-space: nowrap; border-radius: 8px; display: flex; align-items: center; gap: 6px; cursor: pointer; height: 46px; background: linear-gradient(135deg, #06b6d4, #3b82f6); border: none; color: #fff; font-weight: 600; box-shadow: 0 4px 12px rgba(6, 182, 212, 0.25);">
+                                    <i data-lucide="copy" style="width: 16px; height: 16px;"></i>
+                                    <span>Copy</span>
+                                </button>
                             </div>
                         </div>
 
